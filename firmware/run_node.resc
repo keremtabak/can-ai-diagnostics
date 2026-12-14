@@ -1,0 +1,7 @@
+using sysbus
+mach create "STM32F4_CAN_Node"
+machine LoadPlatformDescription @platforms/boards/stm32f4_discovery-kit.repl
+sysbus LoadELF @firmware/build/firmware.elf
+emulation CreateServerSocketTerminal 3456 "can_socket" false
+connector Connect sysbus.uart4 can_socket
+start

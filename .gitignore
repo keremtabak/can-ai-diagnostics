@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+edge_gateway/telemetry.db
+edge_gateway/sniffer.log
+edge_gateway/cmd.txt
+/tmp/
