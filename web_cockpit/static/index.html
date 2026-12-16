@@ -313,6 +313,21 @@
   .kpi-val { font-family: var(--mono); font-size: 17px; font-weight: 800; color: var(--cyan); }
   .kpi-sub { font-family: var(--mono); font-size: 10px; color: var(--muted); }
   .stream-cur { display: inline-block; color: var(--cyan); animation: pulse .7s infinite; }
+
+  .v4-bar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px; margin-top: 10px; padding-top: 10px;
+    border-top: 1px dashed rgba(148,163,184,.22);
+  }
+  .v4-btns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .v4-btn {
+    background: var(--bg2); color: var(--text); border: 1px solid var(--card-border);
+    border-radius: 7px; padding: 5px 10px; font-family: var(--mono); font-size: 11px;
+    cursor: pointer; transition: .15s ease;
+  }
+  .v4-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+  .v4-btn.warn:hover { border-color: var(--amber); color: var(--amber); }
+  .v4-btn.crit:hover { border-color: var(--rose); color: var(--rose); }
 </style>
 </head>
 <body>
@@ -549,6 +564,18 @@
           <span class="kpi-lbl">AI MOTORU</span>
           <span class="kpi-val" id="kLlmS" style="color:var(--purple)">STREAM</span>
           <span class="kpi-sub">Qwen 2.5 7B RAG</span>
+        </div>
+      </div>
+      <div class="v4-bar" id="v4Bar">
+        <div class="v4-btns">
+          <span class="kpi-lbl">KOMBİNE ARIZA:</span>
+          <button class="v4-btn crit" onclick="triggerCombo('LOAD_SAG_IMD')">⚡ Akım + Hücre#6 + IMD</button>
+          <button class="v4-btn warn" onclick="triggerCombo('BAL_THERMAL_RUNAWAY')">🔥 Balans Termal Kısma</button>
+          <button class="v4-btn" onclick="triggerCombo('CLEAR')">↩ Temizle</button>
+        </div>
+        <div class="v4-btns">
+          <button class="v4-btn" style="border-color:var(--purple);color:#d8b4fe" onclick="takeBlackboxSnap()">📦 Son 10sn Kara Kutu → AI</button>
+          <span class="pill">KARA KUTU <b id="bbCount">0</b></span>
         </div>
       </div>
     </div>
@@ -833,6 +860,7 @@ function renderSnapshot(s, fromReplay=false) {
 
   // Fault log
   if (s.fault_log) renderFaults(s.fault_log);
+  renderV4(s);
   renderV3(s);
   if (!fromReplay) handleSafetyTransition(s);
 }
@@ -1368,6 +1396,49 @@ sendAsk = async function(customQ) {
 };
 
 buildThermGrid();
+
+
+
+// --- V4: Combo Faults, 10s Black-Box Snapshot & Cell SoC/Duty ---
+function renderV4(s) {
+  if (!s || !s.v4) return;
+  const v4 = s.v4;
+  if (el('bbCount')) el('bbCount').textContent = String(v4.blackbox_count ?? 0);
+  const duties = v4.bal_duty_pct || [];
+  const socs = v4.cell_soc || [];
+  for (let i = 0; i < 14; i++) {
+    const m = el('tm_' + i);
+    if (!m) continue;
+    const d = duties[i] || 0;
+    const sc = socs[i] !== undefined ? ` • ${socs[i]}%` : '';
+    if (d > 0) {
+      m.textContent = `🔥 BAL ${d}%${sc}`;
+    } else if (!m.textContent.includes('KRİTİK')) {
+      m.textContent = `OK${sc}`;
+    }
+  }
+}
+
+async function triggerCombo(scenario) {
+  try {
+    await fetch('/api/v4/combo_fault', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ scenario }),
+    });
+  } catch (e) {}
+}
+
+async function takeBlackboxSnap() {
+  try {
+    const r = await fetch('/api/v4/blackbox_snapshot', { method: 'POST' });
+    const data = await r.json();
+    if (el('bbCount')) el('bbCount').textContent = String(data.id || '');
+    const faults = Object.values(data.active_faults || {}).join(', ') || 'Aktif arıza yok';
+    const summaryQ = `Son 10 saniyelik kara kutu kaydı (#${data.id}, ${data.frame_count} frame, durum: ${data.reason}, arızalar: ${faults}) için kök neden ve acil mühendislik aksiyonunu özetle.`;
+    sendAsk(summaryQ);
+  } catch (e) {}
+}
 
 </script>
 </body>

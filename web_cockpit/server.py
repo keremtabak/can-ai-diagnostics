@@ -798,3 +798,6 @@ app.include_router(build_vv_router(engine))
 
 from web_cockpit.v3_analytics import attach_v3
 attach_v3(app, engine)
+
+from web_cockpit.v4_hardware_core import attach_v4
+attach_v4(app, engine)
