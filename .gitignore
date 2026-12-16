@@ -5,3 +5,8 @@ edge_gateway/telemetry.db
 edge_gateway/sniffer.log
 edge_gateway/cmd.txt
 /tmp/
+
+web_cockpit/recordings/*.json
+edge_gateway/fault_cmd.txt
+__pycache__/
+*.pyc

@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EV HV CAN-AI Kokpit // Pro v2.0</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --bg2: #0d1424;
+    --card: #10192c;
+    --card-border: #1e2d4d;
+    --text: #e6eefc;
+    --muted: #7f92b3;
+    --cyan: #22d3ee;
+    --emerald: #10b981;
+    --amber: #f59e0b;
+    --pink: #ec4899;
+    --purple: #a855f7;
+    --red: #ef4444;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  body.light {
+    --bg: #eef2f8;
+    --bg2: #e2e8f2;
+    --card: #ffffff;
+    --card-border: #cbd5e1;
+    --text: #0f172a;
+    --muted: #475569;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(circle at 15% 0%, #101d38 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    line-height: 1.4;
+    padding: 12px 14px 24px;
+    min-height: 100vh;
+  }
+  body.light { background: var(--bg); }
+  .wrap { max-width: 1560px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+
+  /* Header */
+  .topbar {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 12px;
+    padding: 10px 14px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .bolt {
+    width: 34px; height: 34px; border-radius: 9px;
+    background: linear-gradient(135deg, rgba(34,211,238,.25), rgba(16,185,129,.2));
+    border: 1px solid rgba(34,211,238,.45);
+    display: grid; place-items: center; font-size: 17px; color: var(--cyan);
+    box-shadow: 0 0 14px rgba(34,211,238,.2);
+  }
+  .brand h1 { font-size: 15px; letter-spacing: .6px; font-weight: 800; }
+  .brand h1 span { color: var(--cyan); }
+  .brand small { color: var(--muted); font-size: 11px; display: block; }
+
+  .pill-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .pill {
+    font-family: var(--mono); font-size: 11px; font-weight: 600;
+    padding: 4px 9px; border-radius: 7px;
+    background: rgba(15, 23, 42, .65); border: 1px solid var(--card-border);
+    color: var(--text); display: inline-flex; align-items: center; gap: 5px;
+  }
+  body.light .pill { background: #f1f5f9; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+  .dot.warn { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+  .dot.err { background: var(--red); box-shadow: 0 0 8px var(--red); }
+  .dot.cyan { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+
+  .btn {
+    font-family: var(--mono); font-size: 11px; font-weight: 700;
+    padding: 5px 10px; border-radius: 7px; cursor: pointer;
+    border: 1px solid var(--card-border); background: var(--bg2); color: var(--text);
+    transition: all .15s ease;
+  }
+  .btn:hover { border-color: var(--cyan); color: var(--cyan); transform: translateY(-1px); }
+  .btn.active { background: rgba(34,211,238,.18); border-color: var(--cyan); color: var(--cyan); }
+  .btn.rec-on { background: rgba(239,68,68,.2); border-color: var(--red); color: #fca5a5; animation: pulse 1.1s infinite; }
+  .btn.danger { border-color: rgba(239,68,68,.55); color: #fca5a5; }
+  .btn.danger:hover { background: rgba(239,68,68,.2); color: #fff; }
+  .btn.warn { border-color: rgba(245,158,11,.55); color: #fcd34d; }
+  .btn.warn:hover { background: rgba(245,158,11,.2); color: #fff; }
+  .btn.ok { border-color: rgba(16,185,129,.6); color: #6ee7b7; }
+  .btn.ok:hover { background: rgba(16,185,129,.22); color: #fff; }
+  body.light .btn.danger { color: #b91c1c; }
+  body.light .btn.warn { color: #b45309; }
+  body.light .btn.ok { color: #047857; }
+  select.ctrl {
+    font-family: var(--mono); font-size: 11px; padding: 5px 8px; border-radius: 7px;
+    border: 1px solid var(--card-border); background: var(--bg2); color: var(--text); max-width: 175px;
+  }
+
+  .state-badge {
+    font-family: var(--mono); font-size: 12px; font-weight: 800; letter-spacing: .7px;
+    padding: 5px 12px; border-radius: 8px; border: 1px solid var(--emerald);
+    background: rgba(16,185,129,.16); color: #34d399;
+  }
+  .state-badge.WARNING { border-color: var(--amber); background: rgba(245,158,11,.18); color: #fbbf24; }
+  .state-badge.SAFE_STOP { border-color: var(--red); background: rgba(239,68,68,.24); color: #f87171; animation: pulse .9s infinite; }
+  .state-badge.PRECHARGING { border-color: var(--cyan); background: rgba(34,211,238,.18); color: var(--cyan); }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .55; } }
+
+  /* Replay Bar */
+  .replay-bar {
+    display: none; align-items: center; gap: 10px; padding: 8px 14px;
+    background: rgba(168,85,247,.14); border: 1px solid var(--purple); border-radius: 10px;
+  }
+  .replay-bar.show { display: flex; }
+  .replay-bar input[type=range] { flex: 1; accent-color: var(--purple); }
+
+  /* Card Base */
+  .card {
+    background: var(--card); border: 1px solid var(--card-border);
+    border-radius: 12px; padding: 11px 13px;
+  }
+  .card-head {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px; margin-bottom: 9px;
+  }
+  .card-title {
+    font-family: var(--mono); font-size: 11px; font-weight: 800;
+    letter-spacing: .9px; color: var(--cyan); text-transform: uppercase;
+  }
+  .card-title.pink { color: var(--pink); }
+  .card-title.amber { color: var(--amber); }
+  .card-title.emerald { color: var(--emerald); }
+  .card-sub { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
+  /* HV Power Flow & Interlock */
+  .hv-strip {
+    display: grid; grid-template-columns: 200px 1fr 220px; align-items: center; gap: 12px;
+  }
+  @media (max-width: 960px) { .hv-strip { grid-template-columns: 1fr; } }
+  .soc-box { display: flex; align-items: center; gap: 8px; }
+  .soc-bars { display: flex; gap: 3px; }
+  .soc-seg { width: 8px; height: 18px; border-radius: 2px; background: #1e293b; border: 1px solid #334155; }
+  .soc-seg.on { background: var(--emerald); border-color: #34d399; box-shadow: 0 0 6px rgba(16,185,129,.45); }
+  .hv-mid { display: flex; flex-direction: column; gap: 6px; }
+  .hv-line-wrap { display: flex; align-items: center; gap: 8px; }
+  .flow-line {
+    flex: 1; height: 6px; border-radius: 4px; position: relative; overflow: hidden;
+    background: rgba(34,211,238,.12); border: 1px solid rgba(34,211,238,.25);
+  }
+  .flow-line::after {
+    content: ""; position: absolute; inset: 0;
+    background: repeating-linear-gradient(90deg, var(--cyan) 0 14px, transparent 14px 26px);
+    animation: flowFwd 0.8s linear infinite;
+  }
+  .flow-line.regen::after {
+    background: repeating-linear-gradient(90deg, var(--emerald) 0 14px, transparent 14px 26px);
+    animation: flowRev 0.8s linear infinite;
+  }
+  .flow-line.open { background: rgba(239,68,68,.12); border-color: rgba(239,68,68,.5); }
+  .flow-line.open::after { display: none; }
+  @keyframes flowFwd { from { background-position: 0 0; } to { background-position: 26px 0; } }
+  @keyframes flowRev { from { background-position: 26px 0; } to { background-position: 0 0; } }
+
+  .hv-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+  .relay {
+    font-family: var(--mono); font-size: 10px; font-weight: 700;
+    padding: 3px 8px; border-radius: 6px; border: 1px solid #334155;
+    background: rgba(15,23,42,.55); color: var(--muted);
+  }
+  .relay.closed { border-color: rgba(16,185,129,.6); color: #34d399; background: rgba(16,185,129,.12); }
+  .relay.pre { border-color: rgba(34,211,238,.7); color: var(--cyan); background: rgba(34,211,238,.15); }
+  .relay.fault { border-color: rgba(239,68,68,.75); color: #f87171; background: rgba(239,68,68,.18); }
+
+  /* Drive + Fault Deck */
+  .deck { display: grid; grid-template-columns: 1fr 1.45fr; gap: 10px; }
+  @media (max-width: 1100px) { .deck { grid-template-columns: 1fr; } }
+  .slider-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 6px; }
+  .slider-grp { flex: 1; min-width: 130px; display: flex; flex-direction: column; gap: 3px; }
+  .slider-grp label { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .slider-grp input { width: 100%; accent-color: var(--cyan); }
+  .fault-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  /* Gauges */
+  .gauge-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  @media (max-width: 960px) { .gauge-grid { grid-template-columns: repeat(2, 1fr); } }
+  .gcard {
+    background: linear-gradient(180deg, rgba(255,255,255,.02), rgba(0,0,0,.15));
+    border: 1px solid var(--card-border); border-radius: 10px; padding: 8px 10px;
+    display: flex; flex-direction: column; align-items: center; position: relative;
+  }
+  .ghead { width: 100%; display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10px; color: var(--muted); }
+  .gsvg { width: 170px; height: 108px; overflow: visible; }
+  .g-track { fill: none; stroke: rgba(148,163,184,.18); stroke-width: 11; stroke-linecap: round; }
+  .g-val { fill: none; stroke-width: 11; stroke-linecap: round; transition: stroke-dashoffset .14s linear, stroke .2s ease; }
+  .g-num { font-family: var(--mono); font-size: 24px; font-weight: 800; fill: var(--text); text-anchor: middle; }
+  .g-unit { font-family: var(--mono); font-size: 10px; fill: var(--muted); text-anchor: middle; letter-spacing: .7px; }
+
+  /* 14S Cell Matrix */
+  .cell-grid { display: grid; grid-template-columns: repeat(14, 1fr); gap: 6px; }
+  @media (max-width: 1100px) { .cell-grid { grid-template-columns: repeat(7, 1fr); } }
+  .cell-box {
+    background: var(--bg2); border: 1px solid var(--card-border); border-radius: 8px;
+    padding: 6px 4px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+    transition: border-color .15s ease;
+  }
+  .cell-box.min { border-color: var(--amber); box-shadow: inset 0 0 10px rgba(245,158,11,.15); }
+  .cell-box.max { border-color: var(--cyan); }
+  .cell-box.crit { border-color: var(--red); background: rgba(239,68,68,.12); }
+  .cell-id { font-family: var(--mono); font-size: 10px; color: var(--muted); font-weight: 700; }
+  .cell-track {
+    width: 22px; height: 66px; border-radius: 5px; background: rgba(148,163,184,.12);
+    border: 1px solid rgba(148,163,184,.2); display: flex; align-items: flex-end; overflow: hidden; padding: 2px;
+  }
+  .cell-fill { width: 100%; border-radius: 3px; background: linear-gradient(180deg, var(--cyan), var(--emerald)); transition: height .15s linear; }
+  .cell-v { font-family: var(--mono); font-size: 11px; font-weight: 700; }
+  .bal-tag {
+    font-family: var(--mono); font-size: 9px; font-weight: 700; padding: 2px 5px;
+    border-radius: 4px; background: rgba(148,163,184,.1); color: var(--muted);
+  }
+  .bal-tag.on { background: rgba(245,158,11,.22); color: #fbbf24; border: 1px solid rgba(245,158,11,.6); }
+
+  /* Two-Column Middle & Bottom */
+  .two-col { display: grid; grid-template-columns: 1.15fr 1fr; gap: 10px; }
+  @media (max-width: 1080px) { .two-col { grid-template-columns: 1fr; } }
+
+  canvas#scope { width: 100%; height: 245px; display: block; border-radius: 8px; background: rgba(5,9,18,.55); border: 1px solid var(--card-border); }
+  body.light canvas#scope { background: #f8fafc; }
+
+  /* AI Chat */
+  .chat-box {
+    height: 175px; overflow-y: auto; border: 1px solid var(--card-border);
+    border-radius: 8px; padding: 9px; background: rgba(5,9,18,.45);
+    display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px;
+  }
+  body.light .chat-box { background: #f8fafc; }
+  .msg { padding: 7px 10px; border-radius: 8px; font-size: 12px; white-space: pre-wrap; max-width: 96%; }
+  .msg.user { align-self: flex-end; background: rgba(34,211,238,.16); border: 1px solid rgba(34,211,238,.35); }
+  .msg.ai { align-self: flex-start; background: rgba(168,85,247,.12); border: 1px solid rgba(168,85,247,.32); }
+  .msg .meta { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-bottom: 3px; }
+  .chat-input { display: flex; gap: 6px; margin-top: 6px; }
+  .chat-input input {
+    flex: 1; padding: 7px 10px; border-radius: 7px; border: 1px solid var(--card-border);
+    background: var(--bg2); color: var(--text); font-size: 12px;
+  }
+
+  /* Tables & Sniffer */
+  .tbl-wrap { max-height: 225px; overflow-y: auto; border: 1px solid var(--card-border); border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11px; }
+  th { position: sticky; top: 0; background: var(--bg2); color: var(--muted); text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--card-border); font-size: 10px; }
+  td { padding: 5px 8px; border-bottom: 1px solid rgba(148,163,184,.08); }
+  tr.clickable { cursor: pointer; }
+  tr.clickable:hover { background: rgba(34,211,238,.09); }
+  tr.selected { background: rgba(34,211,238,.18); outline: 1px solid var(--cyan); }
+
+  .tag { font-family: var(--mono); font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; display: inline-block; }
+  .tag.BMS { background: rgba(34,211,238,.18); color: var(--cyan); }
+  .tag.CELLS { background: rgba(16,185,129,.18); color: #34d399; }
+  .tag.MOTOR { background: rgba(236,72,153,.18); color: #f472b6; }
+  .tag.CRITICAL { background: rgba(239,68,68,.22); color: #f87171; }
+  .tag.WARNING { background: rgba(245,158,11,.22); color: #fbbf24; }
+  .tag.OK { background: rgba(16,185,129,.18); color: #34d399; }
+  .tag.ERR { background: rgba(239,68,68,.25); color: #f87171; }
+
+  /* DBC Inspector */
+  .dbc-box {
+    margin-top: 8px; padding: 8px 10px; border-radius: 8px;
+    background: rgba(34,211,238,.06); border: 1px dashed rgba(34,211,238,.4);
+  }
+  .byte-row { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
+  .byte-pill {
+    font-family: var(--mono); font-size: 11px; padding: 3px 7px; border-radius: 5px;
+    background: var(--bg2); border: 1px solid var(--card-border); text-align: center;
+  }
+  .byte-pill small { display: block; font-size: 9px; color: var(--muted); }
+  .byte-pill.crc-ok { border-color: var(--emerald); color: #34d399; }
+  .byte-pill.crc-err { border-color: var(--red); color: #f87171; }
+
+  .tag.PASS { background: rgba(16,185,129,.22); color: #34d399; border: 1px solid rgba(16,185,129,.5); }
+  .tag.FAIL { background: rgba(239,68,68,.25); color: #f87171; border: 1px solid rgba(239,68,68,.6); }
+  .vv-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .vv-tbl-wrap { display: none; margin-top: 9px; }
+  .vv-tbl-wrap.show { display: block; }
+  .alert-banner {
+    display: none; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 9px 14px; border-radius: 10px; font-family: var(--mono); font-size: 12px;
+    background: rgba(239,68,68,.2); border: 1px solid var(--red); color: #fecaca;
+  }
+  .alert-banner.show { display: flex; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- TOP COMMAND BAR -->
+  <div class="topbar">
+    <div class="brand">
+      <div class="bolt">⚡</div>
+      <div>
+        <h1>EV HIGH-VOLTAGE <span>CAN-AI KOKPİT</span></h1>
+        <small>STM32F4 Renode • 14S5P BMS (51.8V Nom / 58.8V Max) • Çoklu ECU DBC • Çevrimdışı Qwen 2.5 RAG</small>
+      </div>
+    </div>
+    <div class="pill-row">
+      <span class="pill"><span class="dot cyan" id="renodeDot"></span><span id="renodeLbl">STM32/BUS</span></span>
+      <span class="pill">BUS <b id="busHz">6.7 Hz</b></span>
+      <span class="pill">LOAD <b id="busLoad">18%</b></span>
+      <span class="pill">CRC-8 <b id="crcRate">100%</b></span>
+      <span class="pill">FAST-PATH <b id="fastMs">0.42 ms</b></span>
+      <span class="pill">FRAME <b id="frameCnt">0</b></span>
+      <button class="btn" id="btnRec" onclick="toggleRecord()">● CAN KAYIT</button>
+      <select class="ctrl" id="recSelect"><option value="">Kayıt seç...</option></select>
+      <button class="btn" onclick="startReplay()">▶ OYNAT</button>
+      <button class="btn" onclick="location.href='/api/export/csv'">CSV İNDİR</button>
+      <button class="btn" onclick="location.href='/api/dbc/download'">DBC İNDİR</button>
+      <button class="btn ok active" id="btnVoice" onclick="toggleVoice()">🔊 SES: AÇIK</button>
+      <button class="btn active" id="btnVvTop" onclick="runVvSuite()">🧪 V&amp;V TEST</button>
+      <button class="btn" onclick="openReport()">PDF RAPOR</button>
+      <button class="btn" onclick="document.body.classList.toggle('light')">TEMA</button>
+      <div class="state-badge NORMAL" id="stateBadge">● NORMAL</div>
+    </div>
+  </div>
+
+  <!-- REPLAY SCRUBBER -->
+  <div class="replay-bar" id="replayBar">
+    <strong style="font-family:var(--mono);color:var(--purple)">⏪ CAN REPLAY</strong>
+    <button class="btn" id="btnReplayPlay" onclick="toggleReplayPlay()">⏸ DURAKLAT</button>
+    <input type="range" id="replayRange" min="0" max="0" value="0" oninput="seekReplay(this.value)" />
+    <span class="pill" id="replayInfo">0 / 0</span>
+    <button class="btn ok" onclick="exitReplay()">CANLIYA DÖN</button>
+  </div>
+
+  <!-- HV POWER FLOW & INTERLOCK -->
+  <div class="card">
+    <div class="hv-strip">
+      <div class="soc-box">
+        <div class="soc-bars" id="socBars"></div>
+        <div>
+          <div style="font-family:var(--mono);font-size:11px;font-weight:800;color:var(--cyan)">14S5P BMS PACK</div>
+          <div style="font-family:var(--mono);font-size:11px;color:var(--muted)">SoC: <b id="socTxt" style="color:var(--text)">82.4%</b></div>
+        </div>
+      </div>
+
+      <div class="hv-mid">
+        <div class="hv-line-wrap">
+          <div class="flow-line" id="flowLine"></div>
+          <span class="pill" id="dcBusPill">DC BUS: 0 W</span>
+          <div class="flow-line" id="flowLine2"></div>
+        </div>
+        <div class="hv-badges">
+          <span class="relay closed" id="rAirPos">AIR+ KAPALI</span>
+          <span class="relay closed" id="rAirNeg">AIR- KAPALI</span>
+          <span class="relay" id="rPre">PRE-CHARGE 100%</span>
+          <span class="relay closed" id="rImd">IMD: 540 kΩ</span>
+          <span class="relay closed" id="rHvil">HVIL: OK</span>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:flex-end;gap:10px">
+        <div style="text-align:right;font-family:var(--mono);font-size:11px">
+          <div>GAZ <b id="thrBadge" style="color:var(--cyan)">0%</b> / REJEN <b id="regBadge" style="color:var(--emerald)">0%</b></div>
+          <div style="color:var(--pink);font-weight:800">MOTOR / İNVERTÖR</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DRIVE SIMULATOR & FAULT INJECTION -->
+  <div class="deck">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title emerald">🏁 SÜRÜŞ & YÜK SİMÜLATÖRÜ</span>
+        <div class="pill-row">
+          <button class="btn active" id="mTRACK" onclick="setDriveMode('TRACK')">TEKNOFEST PİST</button>
+          <button class="btn" id="mMANUAL" onclick="setDriveMode('MANUAL')">MANUEL</button>
+          <button class="btn" id="mSTRESS" onclick="setDriveMode('STRESS')">STRES</button>
+          <button class="btn ok active" id="btnBal" onclick="toggleBalancing()">⚖️ DENGELEME: AÇIK</button>
+        </div>
+      </div>
+      <div class="slider-row">
+        <div class="slider-grp">
+          <label><span>GAZ PEDALI</span><b id="thrLbl">28%</b></label>
+          <input type="range" id="thrSlider" min="0" max="100" value="28" oninput="onDriveSlider()" />
+        </div>
+        <div class="slider-grp">
+          <label><span>REJENERATİF FREN</span><b id="regLbl">0%</b></label>
+          <input type="range" id="regSlider" min="0" max="100" value="0" oninput="onDriveSlider()" />
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title amber">⚡ ÇOKLU ECU ARIZA ENJEKSİYONU & GÜVENLİK</span>
+        <span class="card-sub" id="activeFaultSummary">Aktif arıza yok</span>
+      </div>
+      <div class="fault-grid">
+        <button class="btn danger" onclick="injectFault('1')">🔥 0x0101 Batarya Isı</button>
+        <button class="btn danger" onclick="injectFault('2')">🔋 0x0102 Düşük Voltaj</button>
+        <button class="btn warn" onclick="injectFault('3')">⚡ 0x0103 Aşırı Akım</button>
+        <button class="btn warn" onclick="injectFault('6')">⚖️ 0x0104 Hücre ΔV</button>
+        <button class="btn danger" onclick="injectFault('4')">🌡️ 0x0201 Motor Isı</button>
+        <button class="btn warn" onclick="injectFault('5')">🔥 0x0202 İnvertör Isı</button>
+        <button class="btn warn" onclick="injectFault('7')">📡 0x0105 CRC-8 Hata</button>
+        <button class="btn danger" onclick="injectFault('8')">🛡️ 0x0301 HV İzolasyon</button>
+        <button class="btn ok" onclick="prechargeReset()">⟳ PRE-CHARGE RESET</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROACTIVE CRITICAL ALERT BANNER -->
+  <div class="alert-banner" id="alertBanner">
+    <span id="alertBannerTxt">⛔ KRİTİK GÜVENLİK KESMESİ (SAFE_STOP) ALGILANDI!</span>
+    <div class="pill-row">
+      <button class="btn ok" onclick="prechargeReset()">⟳ PRE-CHARGE RESET</button>
+      <button class="btn" onclick="el('alertBanner').classList.remove('show')">KAPAT</button>
+    </div>
+  </div>
+
+  <!-- AUTOMATED V&V SAFETY VERIFICATION & DBC CARD -->
+  <div class="card" id="vvCard">
+    <div class="card-head" style="margin-bottom:0">
+      <div class="vv-summary">
+        <span class="card-title" style="color:var(--emerald)">🧪 OTOMATİK V&amp;V GÜVENLİK DOĞRULAMA (HIL/SIL) &amp; VECTOR .DBC</span>
+        <span class="pill" id="dbcMeta">DBC: yükleniyor...</span>
+        <span class="pill" id="vvBadge">DURUM: HAZIR (8 SENARYO)</span>
+      </div>
+      <div class="pill-row">
+        <button class="btn ok active" id="btnAutoAi" onclick="toggleAutoAi()">🤖 OTO-AI: AÇIK</button>
+        <button class="btn active" id="btnVvRun" onclick="runVvSuite()">▶ 8 SENARYOLU TESTİ BAŞLAT</button>
+        <button class="btn" id="btnVvCert" onclick="openVvCert()" style="display:none">📜 SERTİFİKA PDF</button>
+      </div>
+    </div>
+    <div class="vv-tbl-wrap" id="vvTblWrap">
+      <div class="tbl-wrap" style="max-height:240px">
+        <table>
+          <thead><tr><th>ID</th><th>SENARYO</th><th>DTC</th><th>BEKLENEN KOŞUL</th><th>ÖLÇÜLEN</th><th>FAST-PATH</th><th>SONUÇ</th></tr></thead>
+          <tbody id="vvBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ECU 01: BMS GAUGES -->
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">ECU 01 // BATARYA YÖNETİM SİSTEMİ (BMS)</span>
+      <span class="card-sub">CAN ID: 0x101 • 14S5P Li-Ion • SON GÜNCELLEME: <b id="lastTs">--:--:--</b></span>
+    </div>
+    <div class="gauge-grid" id="bmsGauges"></div>
+  </div>
+
+  <!-- ECU 02: MOTOR & INVERTER GAUGES -->
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title pink">ECU 02 // MOTOR SÜRÜCÜ & İNVERTÖR</span>
+      <span class="card-sub">CAN ID: 0x201 • FİZİKSEL YÜK & TERMAL MODEL</span>
+    </div>
+    <div class="gauge-grid" id="motorGauges"></div>
+  </div>
+
+  <!-- 14S5P CELL VOLTAGE & PASSIVE BALANCING MATRIX -->
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title emerald">14S5P HÜCRE GERİLİM & 2×100 Ω 1 W İZOLELİ PASİF DENGELEME MATRİSİ (CAN ID: 0x102)</span>
+      <div class="pill-row">
+        <span class="pill">Vmin <b id="cMin">0.000V</b></span>
+        <span class="pill">Vmax <b id="cMax">0.000V</b></span>
+        <span class="pill">ΔV <b id="cDelta">0 mV</b></span>
+        <span class="pill">AKTİF MOSFET <b id="cBalCnt">0 / 14</b></span>
+        <span class="pill">ISI ATIMI <b id="cBalW">0.00 W</b></span>
+      </div>
+    </div>
+    <div class="cell-grid" id="cellGrid"></div>
+  </div>
+
+  <!-- OSCILLOSCOPE + AI ENGINEER CONSOLE -->
+  <div class="two-col">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">OSİLOSKOP // CANLI VOLTAJ, AKIM & ÇİFT TERMAL KANAL</span>
+        <div class="pill-row">
+          <button class="btn active" id="chV" onclick="toggleCh('v')">● Voltaj (V)</button>
+          <button class="btn active" id="chI" onclick="toggleCh('i')">● Akım (A)</button>
+          <button class="btn active" id="chBt" onclick="toggleCh('bt')">● Batarya (°C)</button>
+          <button class="btn active" id="chMt" onclick="toggleCh('mt')">● Motor (°C)</button>
+        </div>
+      </div>
+      <canvas id="scope"></canvas>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title" style="color:var(--purple)">ETKİLEŞİMLİ AI MÜHENDİS KONSOLU (OLLAMA QWEN 2.5 RAG)</span>
+        <span class="pill" id="aiStatus">HAZIR</span>
+      </div>
+      <div class="chat-box" id="chatBox">
+        <div class="msg ai">
+          <div class="meta">QWEN 2.5 + BMS SERVİS KILAVUZU RAG</div>
+          Canlı telemetri ve aktif arıza kodlarına bağlıyım. Aşağıdaki hızlı analiz butonlarını kullanabilir veya doğrudan teknik soru sorabilirsin.
+        </div>
+      </div>
+      <div class="pill-row">
+        <button class="btn" onclick="quickAsk('Anlık telemetriye göre genel araç ve batarya sağlığı nasıl?')">Genel durum?</button>
+        <button class="btn" onclick="quickAsk('Batarya, motor ve invertör sıcaklıklarında termal risk var mı?')">Termal risk?</button>
+        <button class="btn" onclick="quickAsk('14S hücre ΔV dengesizliği ve 2x100 Ohm pasif dengeleme durumunu yorumla.')">Hücre & Dengeleme?</button>
+        <button class="btn ok" onclick="runAutoDiagnose()">🔍 RAG Arıza Raporu</button>
+      </div>
+      <div class="chat-input">
+        <input id="aiInput" placeholder="Canlı veriler veya BMS kılavuzu hakkında Qwen 2.5'e sor..." onkeydown="if(event.key==='Enter') sendAsk()" />
+        <button class="btn active" onclick="sendAsk()">SOR</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BLACK BOX FAULT LOG + CLICKABLE CAN SNIFFER & DBC INSPECTOR -->
+  <div class="two-col">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title amber">KARA KUTU // FAST-PATH ARIZA KAYITLARI (SQLITE)</span>
+        <div class="pill-row">
+          <span class="pill">TOPLAM <b id="faultTotal">0</b></span>
+          <button class="btn danger" onclick="clearFaults()">TEMİZLE</button>
+        </div>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>SAAT</th><th>ECU</th><th>KOD</th><th>ARIZA</th><th>DEĞER</th><th>GECİKME</th></tr></thead>
+          <tbody id="faultBody"><tr><td colspan="6" style="color:var(--muted);text-align:center">Kayıtlı arıza bulunmuyor.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">CAN SNIFFER // TIKLANABİLİR HAM HEX & DBC ÇÖZÜMLEYİCİ</span>
+        <div class="pill-row">
+          <button class="btn active" id="fALL" onclick="setFilter('ALL')">TÜMÜ</button>
+          <button class="btn" id="f0x101" onclick="setFilter('0x101')">0x101</button>
+          <button class="btn" id="f0x102" onclick="setFilter('0x102')">0x102</button>
+          <button class="btn" id="f0x201" onclick="setFilter('0x201')">0x201</button>
+          <button class="btn" id="fERR" onclick="setFilter('ERR')">CRC HATA</button>
+          <button class="btn warn" id="btnPause" onclick="togglePause()">DURAKLAT</button>
+        </div>
+      </div>
+      <div class="tbl-wrap" style="max-height:165px">
+        <table>
+          <thead><tr><th>ZAMAN</th><th>ID</th><th>BİRİM</th><th>DLC</th><th>HAM VERİ (HEX)</th><th>CRC-8</th></tr></thead>
+          <tbody id="snifferBody"></tbody>
+        </table>
+      </div>
+      <div class="dbc-box" id="dbcBox">
+        <div style="font-family:var(--mono);font-size:11px;color:var(--muted)">
+          👆 Bit-seviyesi DBC sinyal ve CRC-8 doğrulama çözümlemesini görmek için yukarıdan herhangi bir CAN paketine tıkla.
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const el = id => document.getElementById(id);
+const ARC_LEN = 290.42;
+const CIRC = 402.12;
+
+const GAUGE_DEFS = {
+  bms: [
+    { id:'g_v',   title:'DC HAT VOLTAJI', sub:'42.0V – 58.8V', unit:'VOLT (DC)', min:38, max:60, fmt:v=>v.toFixed(2), color:v=>v<43?'#ef4444':v<47?'#f59e0b':'#22d3ee' },
+    { id:'g_i',   title:'BATARYA AKIMI',  sub:'REGEN / MAX 50A', unit:'AMPER (A)', min:-30, max:55, fmt:v=>v.toFixed(2), color:v=>v<0?'#10b981':v>32?'#f59e0b':'#22d3ee' },
+    { id:'g_p',   title:'ANLIK GÜÇ',      sub:'P = V × I', unit:'WATT (W)', min:-1200, max:2800, fmt:v=>v.toFixed(0), color:v=>v<0?'#10b981':'#a855f7' },
+    { id:'g_bt',  title:'BATARYA SICAKLIĞI', sub:'MAX 65.0°C', unit:'DERECE (°C)', min:15, max:95, fmt:v=>v.toFixed(1), color:v=>v>65?'#ef4444':v>50?'#f59e0b':'#10b981' },
+  ],
+  motor: [
+    { id:'g_rpm', title:'MOTOR DEVRİ',    sub:'MAX 5000 RPM', unit:'RPM', min:0, max:5000, fmt:v=>Math.round(v), color:()=>'#ec4899' },
+    { id:'g_spd', title:'ARAÇ HIZI',      sub:'MAX 110 KM/S', unit:'KM/S', min:0, max:110, fmt:v=>v.toFixed(1), color:()=>'#22d3ee' },
+    { id:'g_mt',  title:'MOTOR SICAKLIĞI', sub:'MAX 85.0°C', unit:'DERECE (°C)', min:15, max:100, fmt:v=>v.toFixed(1), color:v=>v>85?'#ef4444':v>70?'#f59e0b':'#ec4899' },
+    { id:'g_it',  title:'İNVERTÖR SICAKLIĞI', sub:'MAX 75.0°C', unit:'DERECE (°C)', min:15, max:95, fmt:v=>v.toFixed(1), color:v=>v>75?'#ef4444':v>60?'#f59e0b':'#22d3ee' },
+  ]
+};
+
+let historyBuf = [];
+let framesBuf = [];
+let frameMap = new Map();
+let selectedSeq = null;
+let snifferFilter = 'ALL';
+let snifferPaused = false;
+let balancingOn = true;
+let isRecording = false;
+let lastSnap = null;
+let lastAiText = "Henüz AI raporu oluşturulmadı.";
+let chVis = { v: true, i: true, bt: true, mt: true };
+
+// Replay state
+let inReplay = false;
+let replayData = [];
+let replayIdx = 0;
+let replayPlaying = false;
+let replayTimer = null;
+
+function buildGauges(containerId, list) {
+  el(containerId).innerHTML = list.map(g => `
+    <div class="gcard">
+      <div class="ghead"><span>${g.title}</span><span>${g.sub}</span></div>
+      <svg class="gsvg" viewBox="0 0 180 115">
+        <circle class="g-track" cx="90" cy="82" r="64" stroke-dasharray="${ARC_LEN} ${CIRC}" transform="rotate(140 90 82)"/>
+        <circle class="g-val" id="${g.id}_arc" cx="90" cy="82" r="64" stroke="#22d3ee" stroke-dasharray="${ARC_LEN} ${CIRC}" stroke-dashoffset="${ARC_LEN}" transform="rotate(140 90 82)"/>
+        <text class="g-num" id="${g.id}_num" x="90" y="84">--</text>
+        <text class="g-unit" x="90" y="102">${g.unit}</text>
+      </svg>
+    </div>
+  `).join('');
+}
+
+function updateGauge(def, val) {
+  const pct = Math.max(0, Math.min(1, (val - def.min) / (def.max - def.min)));
+  const col = def.color(val);
+  const arc = el(def.id + '_arc');
+  arc.style.strokeDashoffset = (ARC_LEN * (1 - pct)).toFixed(2);
+  arc.style.stroke = col;
+  arc.style.filter = `drop-shadow(0 0 6px ${col}88)`;
+  el(def.id + '_num').textContent = def.fmt(val);
+}
+
+function buildCellsAndSoc() {
+  el('socBars').innerHTML = Array.from({length:10}, (_,i)=>`<div class="soc-seg" id="soc_${i}"></div>`).join('');
+  el('cellGrid').innerHTML = Array.from({length:14}, (_,i)=>`
+    <div class="cell-box" id="cb_${i}">
+      <div class="cell-id">C${i+1}</div>
+      <div class="cell-track"><div class="cell-fill" id="cf_${i}" style="height:60%"></div></div>
+      <div class="cell-v" id="cv_${i}">3.800V</div>
+      <div class="bal-tag" id="cbal_${i}">IDLE</div>
+    </div>
+  `).join('');
+}
+
+function renderSnapshot(s, fromReplay=false) {
+  lastSnap = s;
+  el('lastTs').textContent = s.ts;
+
+  // State Badge
+  const sb = el('stateBadge');
+  sb.className = 'state-badge ' + s.state;
+  sb.textContent = (s.state === 'SAFE_STOP' ? '⛔ ' : s.state === 'WARNING' ? '⚠️ ' : s.state === 'PRECHARGING' ? '⚡ ' : '● ') + s.state;
+
+  // Bus pills
+  if (s.bus) {
+    el('busHz').textContent = s.bus.hz + ' Hz';
+    el('busLoad').textContent = s.bus.bus_load_pct + '%';
+    el('crcRate').textContent = s.bus.crc_rate + '%';
+    el('fastMs').textContent = s.bus.fast_path_ms + ' ms';
+    el('frameCnt').textContent = s.bus.frame_count;
+  }
+  el('renodeLbl').textContent = s.renode_connected ? 'STM32F4 LIVE' : 'MULTI-ECU SIL';
+  el('renodeDot').className = 'dot ' + (s.renode_connected ? '' : 'cyan');
+
+  // Recording state
+  if (!fromReplay && typeof s.recording === 'boolean') {
+    isRecording = s.recording;
+    const br = el('btnRec');
+    br.className = isRecording ? 'btn rec-on' : 'btn';
+    br.textContent = isRecording ? `■ DURDUR (${s.rec_count})` : '● CAN KAYIT';
+  }
+
+  // HV Strip
+  const b = s.bms, m = s.motor, hv = s.hv;
+  el('socTxt').textContent = b.soc.toFixed(1) + '%';
+  const segs = Math.round(b.soc / 10);
+  for (let i=0; i<10; i++) el('soc_' + i).className = 'soc-seg' + (i < segs ? ' on' : '');
+
+  const flowCls = (!hv.air_pos || s.state === 'SAFE_STOP') ? 'flow-line open' : (b.current_a < -0.5 ? 'flow-line regen' : 'flow-line');
+  el('flowLine').className = flowCls;
+  el('flowLine2').className = flowCls;
+  el('dcBusPill').textContent = (b.power_w < -5 ? 'REGEN: ' : 'DC BUS: ') + Math.abs(b.power_w).toFixed(0) + ' W';
+
+  el('rAirPos').className = 'relay ' + (hv.air_pos ? 'closed' : 'fault');
+  el('rAirPos').textContent = 'AIR+ ' + (hv.air_pos ? 'KAPALI' : 'AÇIK');
+  el('rAirNeg').className = 'relay ' + (hv.air_neg ? 'closed' : 'fault');
+  el('rAirNeg').textContent = 'AIR- ' + (hv.air_neg ? 'KAPALI' : 'AÇIK');
+  el('rPre').className = 'relay ' + (hv.precharge_relay ? 'pre' : hv.precharge_pct >= 99 ? 'closed' : '');
+  el('rPre').textContent = `PRE-CHG ${hv.precharge_pct}%`;
+  el('rImd').className = 'relay ' + (hv.imd_kohm < 100 ? 'fault' : 'closed');
+  el('rImd').textContent = `IMD: ${hv.imd_kohm.toFixed(0)} kΩ`;
+  el('rHvil').className = 'relay ' + (hv.hvil_ok ? 'closed' : 'fault');
+
+  // Drive UI sync
+  if (s.drive) {
+    el('thrBadge').textContent = s.drive.throttle.toFixed(0) + '%';
+    el('regBadge').textContent = s.drive.regen.toFixed(0) + '%';
+    if (s.drive.mode !== 'MANUAL') {
+      el('thrSlider').value = s.drive.throttle;
+      el('regSlider').value = s.drive.regen;
+      el('thrLbl').textContent = s.drive.throttle.toFixed(0) + '%';
+      el('regLbl').textContent = s.drive.regen.toFixed(0) + '%';
+    }
+    ['TRACK','MANUAL','STRESS'].forEach(k => el('m'+k).className = 'btn' + (s.drive.mode === k ? ' active' : ''));
+  }
+
+  // Active faults summary
+  const af = s.active_faults ? Object.entries(s.active_faults) : [];
+  el('activeFaultSummary').textContent = af.length ? af.map(([k,v])=>`${k}: ${v}`).join(' | ') : 'Aktif arıza yok';
+  el('activeFaultSummary').style.color = af.length ? '#f87171' : 'var(--muted)';
+
+  // Gauges
+  updateGauge(GAUGE_DEFS.bms[0], b.pack_v);
+  updateGauge(GAUGE_DEFS.bms[1], b.current_a);
+  updateGauge(GAUGE_DEFS.bms[2], b.power_w);
+  updateGauge(GAUGE_DEFS.bms[3], b.bms_temp);
+  updateGauge(GAUGE_DEFS.motor[0], m.rpm);
+  updateGauge(GAUGE_DEFS.motor[1], m.speed_kmh);
+  updateGauge(GAUGE_DEFS.motor[2], m.motor_temp);
+  updateGauge(GAUGE_DEFS.motor[3], m.inv_temp);
+
+  // 14S Cells
+  el('cMin').textContent = `${b.vmin.toFixed(3)}V (C${b.vmin_idx})`;
+  el('cMax').textContent = `${b.vmax.toFixed(3)}V (C${b.vmax_idx})`;
+  el('cDelta').textContent = `${b.delta_mv.toFixed(0)} mV`;
+  el('cDelta').style.color = b.delta_mv > 95 ? '#f87171' : b.delta_mv > 40 ? '#fbbf24' : '#34d399';
+  el('cBalCnt').textContent = `${b.balancing_active_cnt} / 14`;
+  el('cBalW').textContent = `${b.balancing_total_w.toFixed(2)} W`;
+
+  b.cells.forEach((cv, i) => {
+    const pct = Math.max(5, Math.min(100, ((cv - 2.8) / (4.22 - 2.8)) * 100));
+    el('cf_' + i).style.height = pct + '%';
+    el('cv_' + i).textContent = cv.toFixed(3) + 'V';
+    const box = el('cb_' + i);
+    box.className = 'cell-box' + (cv < 3.1 ? ' crit' : (i+1 === b.vmin_idx ? ' min' : i+1 === b.vmax_idx ? ' max' : ''));
+    const bt = el('cbal_' + i);
+    if (b.balancing_mask[i]) {
+      bt.className = 'bal-tag on';
+      bt.textContent = `BAL ${b.balancing_watts[i].toFixed(2)}W`;
+    } else {
+      bt.className = 'bal-tag';
+      bt.textContent = 'IDLE';
+    }
+  });
+
+  // Oscilloscope buffer
+  historyBuf.push({ ts: s.ts, v: b.pack_v, i: b.current_a, bt: b.bms_temp, mt: m.motor_temp });
+  if (historyBuf.length > 130) historyBuf.shift();
+  drawScope();
+
+  // Sniffer frames
+  const incoming = s.new_frames || s.frames || [];
+  if (!snifferPaused && incoming.length) {
+    incoming.forEach(fr => {
+      framesBuf.unshift(fr);
+      frameMap.set(fr.seq, fr);
+    });
+    if (framesBuf.length > 90) framesBuf.length = 90;
+    renderSniffer();
+  }
+
+  // Fault log
+  if (s.fault_log) renderFaults(s.fault_log);
+  if (!fromReplay) handleSafetyTransition(s);
+}
+
+function drawScope() {
+  const c = el('scope');
+  const dpr = window.devicePixelRatio || 1;
+  const w = c.clientWidth || 600, h = c.clientHeight || 245;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  }
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const pad = { l: 42, r: 40, t: 16, b: 22 };
+  const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+
+  // Grid + axis labels
+  ctx.strokeStyle = 'rgba(148,163,184,0.14)';
+  ctx.fillStyle = '#7f92b3';
+  ctx.font = '10px monospace';
+  for (let i=0; i<=4; i++) {
+    const y = pad.t + (ph / 4) * i;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+    const vLbl = (62 - i * 7).toFixed(0) + 'V';
+    const tLbl = (100 - i * 20).toFixed(0) + '°';
+    ctx.fillText(vLbl, 5, y + 3);
+    ctx.fillText(tLbl, w - pad.r + 6, y + 3);
+  }
+  if (historyBuf.length < 2) return;
+
+  const plotLine = (key, minV, maxV, color) => {
+    ctx.beginPath();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    historyBuf.forEach((pt, idx) => {
+      const x = pad.l + (idx / (historyBuf.length - 1)) * pw;
+      const norm = Math.max(0, Math.min(1, (pt[key] - minV) / (maxV - minV)));
+      const y = pad.t + (1 - norm) * ph;
+      idx === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  };
+
+  if (chVis.v)  plotLine('v',  34, 62, '#22d3ee');
+  if (chVis.i)  plotLine('i', -30, 60, '#a855f7');
+  if (chVis.bt) plotLine('bt', 20, 100, '#f59e0b');
+  if (chVis.mt) plotLine('mt', 20, 100, '#ec4899');
+
+  ctx.fillStyle = '#7f92b3';
+  ctx.fillText(historyBuf[0].ts, pad.l, h - 6);
+  ctx.fillText(historyBuf[historyBuf.length - 1].ts, w - pad.r - 48, h - 6);
+}
+
+function toggleCh(k) {
+  chVis[k] = !chVis[k];
+  const map = { v:'chV', i:'chI', bt:'chBt', mt:'chMt' };
+  el(map[k]).className = 'btn' + (chVis[k] ? ' active' : '');
+  drawScope();
+}
+
+function renderFaults(list) {
+  el('faultTotal').textContent = list.length;
+  if (!list.length) {
+    el('faultBody').innerHTML = '<tr><td colspan="6" style="color:var(--muted);text-align:center">Kayıtlı arıza bulunmuyor.</td></tr>';
+    return;
+  }
+  el('faultBody').innerHTML = list.map(f => `
+    <tr>
+      <td>${f.ts || '-'}</td>
+      <td><span class="tag BMS">${f.ecu || 'BMS'}</span></td>
+      <td><b>${f.dtc_hex || '-'}</b></td>
+      <td>${f.dtc_name || '-'}</td>
+      <td>${f.fault_val ?? '-'}</td>
+      <td><span class="tag ${f.severity === 'CRITICAL' ? 'CRITICAL' : 'WARNING'}">${f.latency_ms ?? '-'} ms</span></td>
+    </tr>
+  `).join('');
+}
+
+function renderSniffer() {
+  const filtered = framesBuf.filter(fr => {
+    if (snifferFilter === 'ALL') return true;
+    if (snifferFilter === 'ERR') return !fr.crc_ok;
+    return fr.id === snifferFilter;
+  }).slice(0, 35);
+
+  el('snifferBody').innerHTML = filtered.map(fr => `
+    <tr class="clickable ${fr.seq === selectedSeq ? 'selected' : ''}" onclick="selectFrame(${fr.seq})">
+      <td>${fr.ts}</td>
+      <td><b>${fr.id}</b></td>
+      <td><span class="tag ${fr.ecu}">${fr.ecu}</span></td>
+      <td>${fr.dlc}</td>
+      <td>${fr.hex}</td>
+      <td><span class="tag ${fr.crc_ok ? 'OK' : 'ERR'}">${fr.crc_ok ? 'OK' : 'CRC_ERR'}</span></td>
+    </tr>
+  `).join('');
+}
+
+function selectFrame(seq) {
+  selectedSeq = seq;
+  const fr = frameMap.get(seq);
+  if (!fr) return;
+  renderSniffer();
+  const bytesHtml = fr.bytes.map((b, i) => `
+    <div class="byte-pill ${i===7 ? (fr.crc_ok ? 'crc-ok' : 'crc-err') : ''}">
+      <small>${i===7 ? 'B7 CRC' : 'B'+i}</small><b>${b}</b>
+    </div>
+  `).join('');
+  const sigRows = (fr.decoded || []).map(d => `
+    <tr><td><b>${d.name}</b></td><td>${d.bytes}</td><td>${d.raw}</td><td style="color:var(--cyan)"><b>${d.physical} ${d.unit}</b></td><td style="color:var(--muted)">${d.formula}</td></tr>
+  `).join('');
+  el('dbcBox').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:11px">
+      <span>🔎 <b>DBC ÇÖZÜMLEYİCİ</b> — ${fr.id} (${fr.ecu}) • Kaynak: ${fr.source}</span>
+      <span>CRC Hesaplanan: <b>${fr.crc_calc}</b> | Gelen: <b>${fr.crc_rx}</b> <span class="tag ${fr.crc_ok?'OK':'ERR'}">${fr.crc_ok?'DOĞRULANDI':'BOZUK'}</span></span>
+    </div>
+    <div class="byte-row">${bytesHtml}</div>
+    <table><thead><tr><th>SİNYAL</th><th>BYTE</th><th>HAM</th><th>FİZİKSEL</th><th>DBC FORMÜL</th></tr></thead><tbody>${sigRows}</tbody></table>
+  `;
+}
+
+function setFilter(f) {
+  snifferFilter = f;
+  ['ALL','0x101','0x102','0x201','ERR'].forEach(k => el('f'+k).className = 'btn' + (k === f ? ' active' : ''));
+  renderSniffer();
+}
+function togglePause() {
+  snifferPaused = !snifferPaused;
+  el('btnPause').textContent = snifferPaused ? 'DEVAM ET' : 'DURAKLAT';
+  el('btnPause').className = snifferPaused ? 'btn ok' : 'btn warn';
+}
+
+// API Actions
+async function postJson(url, body={}) {
+  const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  return r.json();
+}
+async function injectFault(code) { await postJson('/api/fault', { code }); }
+async function prechargeReset() { await postJson('/api/reset'); }
+async function clearFaults() { await postJson('/api/faults/clear'); renderFaults([]); }
+async function setDriveMode(mode) { await postJson('/api/drive', { mode }); }
+async function toggleBalancing() {
+  balancingOn = !balancingOn;
+  el('btnBal').textContent = balancingOn ? '⚖️ DENGELEME: AÇIK' : '⚖️ DENGELEME: KAPALI';
+  el('btnBal').className = balancingOn ? 'btn ok active' : 'btn';
+  await postJson('/api/drive', { balancing: balancingOn });
+}
+let slideDebounce = null;
+function onDriveSlider() {
+  const t = Number(el('thrSlider').value), r = Number(el('regSlider').value);
+  el('thrLbl').textContent = t + '%'; el('regLbl').textContent = r + '%';
+  clearTimeout(slideDebounce);
+  slideDebounce = setTimeout(() => postJson('/api/drive', { mode:'MANUAL', throttle:t, regen:r }), 60);
+}
+
+// Recording & Replay
+async function refreshRecordings() {
+  const res = await (await fetch('/api/recordings')).json();
+  el('recSelect').innerHTML = '<option value="">Kayıt seç (' + res.recordings.length + ')...</option>' +
+    res.recordings.map(n => `<option value="${n}">${n}</option>`).join('');
+}
+async function toggleRecord() {
+  if (!isRecording) {
+    await postJson('/api/record/start');
+  } else {
+    const res = await postJson('/api/record/stop');
+    await refreshRecordings();
+    if (res.file) el('recSelect').value = res.file;
+  }
+}
+async function startReplay() {
+  const name = el('recSelect').value;
+  if (!name) return alert('Önce bir CAN kaydı oluştur veya listeden seç.');
+  replayData = await (await fetch('/api/recordings/' + encodeURIComponent(name))).json();
+  if (!replayData.length) return;
+  inReplay = true; replayIdx = 0; replayPlaying = true; historyBuf = [];
+  el('replayBar').classList.add('show');
+  el('replayRange').max = replayData.length - 1;
+  el('btnReplayPlay').textContent = '⏸ DURAKLAT';
+  stepReplay();
+  clearInterval(replayTimer);
+  replayTimer = setInterval(() => {
+    if (!replayPlaying) return;
+    replayIdx = (replayIdx + 1) % replayData.length;
+    stepReplay();
+  }, 160);
+}
+function stepReplay() {
+  el('replayRange').value = replayIdx;
+  el('replayInfo').textContent = `${replayIdx + 1} / ${replayData.length} (${replayData[replayIdx].ts})`;
+  renderSnapshot(replayData[replayIdx], true);
+}
+function seekReplay(v) { replayIdx = Number(v); stepReplay(); }
+function toggleReplayPlay() {
+  replayPlaying = !replayPlaying;
+  el('btnReplayPlay').textContent = replayPlaying ? '⏸ DURAKLAT' : '▶ OYNAT';
+}
+function exitReplay() {
+  inReplay = false; replayPlaying = false; clearInterval(replayTimer);
+  el('replayBar').classList.remove('show');
+}
+
+// AI Chat & RAG Diagnose
+function addChat(role, meta, text) {
+  const box = el('chatBox');
+  const d = document.createElement('div');
+  d.className = 'msg ' + role;
+  d.innerHTML = `<div class="meta">${meta}</div>` + text.replace(/</g,'&lt;');
+  box.appendChild(d);
+  box.scrollTop = box.scrollHeight;
+}
+async function sendAsk(customQ) {
+  const inp = el('aiInput');
+  const q = (customQ || inp.value).trim();
+  if (!q) return;
+  if (!customQ) inp.value = '';
+  addChat('user', 'MÜHENDİS', q);
+  el('aiStatus').textContent = 'ANALİZ EDİYOR...';
+  el('aiStatus').style.color = '#fbbf24';
+  try {
+    const res = await postJson('/api/ai/ask', { question: q });
+    lastAiText = res.answer;
+    addChat('ai', `QWEN 2.5 • RAG ${res.rag_ms} ms • LLM ${res.llm_s} s`, res.answer);
+  } catch (e) {
+    addChat('ai', 'HATA', 'AI motoruna ulaşılamadı.');
+  }
+  el('aiStatus').textContent = 'HAZIR';
+  el('aiStatus').style.color = '#34d399';
+}
+function quickAsk(q) { sendAsk(q); }
+async function runAutoDiagnose() {
+  addChat('user', 'OTOMATİK RAG TEŞHİSİ', 'Aktif/son arıza kodu için kılavuz tabanlı kök neden raporu üret.');
+  el('aiStatus').textContent = 'RAG RAPORU...';
+  try {
+    const res = await postJson('/api/ai/diagnose', {});
+    lastAiText = res.report;
+    addChat('ai', `OTOMATİK TEŞHİS • RAG ${res.rag_ms} ms • LLM ${res.llm_s} s`, res.report);
+  } catch (e) {
+    addChat('ai', 'HATA', 'Teşhis servisi yanıt vermedi.');
+  }
+  el('aiStatus').textContent = 'HAZIR';
+}
+
+// Printable Engineering PDF Report
+function openReport() {
+  if (!lastSnap) return;
+  const s = lastSnap, b = s.bms, m = s.motor;
+  const w = window.open('', '_blank');
+  const cellsHtml = b.cells.map((v,i)=>`<tr><td>C${i+1}</td><td>${v.toFixed(3)} V</td><td>${b.balancing_mask[i]?'AKTİF ('+b.balancing_watts[i]+' W)':'Pasif'}</td></tr>`).join('');
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>EV BMS CAN-AI Teknik Rapor</title>
+  <style>body{font-family:Segoe UI,Arial,sans-serif;padding:28px;color:#0f172a;max-width:850px;margin:auto}h1{border-bottom:2px solid #0284c7;padding-bottom:6px;font-size:20px}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:12px}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}th{background:#f1f5f9}pre{background:#f8fafc;border:1px solid #cbd5e1;padding:12px;white-space:pre-wrap;font-size:12px}</style></head><body>
+  <h1>EV 14S5P BMS & CAN-AI Teşhis Raporu</h1>
+  <p><b>Tarih/Saat:</b> ${new Date().toLocaleString('tr-TR')} | <b>Sistem Durumu:</b> ${s.state} | <b>CRC-8 Doğrulama:</b> %${s.bus.crc_rate} | <b>Fast-Path:</b> ${s.bus.fast_path_ms} ms</p>
+  <h3>1. Anlık Güç Aktarım Özeti</h3>
+  <table><tr><th>Paket Voltajı</th><th>Akım</th><th>Güç</th><th>SoC</th><th>BMS Sıcaklık</th><th>Motor / İnv</th><th>Hücre ΔV</th><th>IMD</th></tr>
+  <tr><td>${b.pack_v} V</td><td>${b.current_a} A</td><td>${b.power_w} W</td><td>%${b.soc}</td><td>${b.bms_temp} °C</td><td>${m.motor_temp} / ${m.inv_temp} °C</td><td>${b.delta_mv} mV</td><td>${s.hv.imd_kohm} kΩ</td></tr></table>
+  <h3>2. 14S Hücre & 2×100 Ω 1 W Pasif Dengeleme Durumu</h3>
+  <table><tr><th>Hücre</th><th>Gerilim</th><th>Dengeleme MOSFET</th></tr>${cellsHtml}</table>
+  <h3>3. Çevrimdışı Qwen 2.5 RAG Mühendis Analizi</h3>
+  <pre>${lastAiText.replace(/</g,'&lt;')}</pre>
+  <script>window.onload=()=>window.print();<\/script></body></html>`);
+  w.document.close();
+}
+
+// Bootstrap & WebSocket
+async function init() {
+  buildGauges('bmsGauges', GAUGE_DEFS.bms);
+  buildGauges('motorGauges', GAUGE_DEFS.motor);
+  buildCellsAndSoc();
+
+  try {
+    const boot = await (await fetch('/api/bootstrap')).json();
+    (boot.history || []).forEach(p => historyBuf.push({ ts:p.ts, v:p.pack_v, i:p.current_a, bt:p.bms_temp, mt:p.motor_temp }));
+    (boot.frames || []).forEach(fr => { framesBuf.push(fr); frameMap.set(fr.seq, fr); });
+    renderSniffer();
+    renderFaults(boot.faults || []);
+    el('recSelect').innerHTML = '<option value="">Kayıt seç (' + boot.recordings.length + ')...</option>' +
+      boot.recordings.map(n => `<option value="${n}">${n}</option>`).join('');
+  } catch (e) {}
+
+  const connectWs = () => {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(`${proto}//${location.host}/ws/telemetry`);
+    ws.onmessage = ev => {
+      if (inReplay) return;
+      renderSnapshot(JSON.parse(ev.data), false);
+    };
+    ws.onclose = () => setTimeout(connectWs, 1200);
+  };
+  connectWs();
+}
+init();
+
+// --- V&V Automated Verification, DBC Info & Proactive Voice/AI ---
+let voiceEnabled = true;
+let autoAiEnabled = true;
+let vvRunning = false;
+let prevSafetyState = 'NORMAL';
+let lastAutoAiMs = 0;
+let lastVvReport = null;
+
+function speakTr(text) {
+  if (!voiceEnabled || !('speechSynthesis' in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'tr-TR';
+    u.rate = 1.05;
+    window.speechSynthesis.speak(u);
+  } catch (e) {}
+}
+
+function toggleVoice() {
+  voiceEnabled = !voiceEnabled;
+  el('btnVoice').textContent = voiceEnabled ? '🔊 SES: AÇIK' : '🔇 SES: KAPALI';
+  el('btnVoice').className = voiceEnabled ? 'btn ok active' : 'btn';
+  if (voiceEnabled) speakTr('Kokpit sesli uyarı sistemi aktif.');
+}
+
+function toggleAutoAi() {
+  autoAiEnabled = !autoAiEnabled;
+  el('btnAutoAi').textContent = autoAiEnabled ? '🤖 OTO-AI: AÇIK' : '🤖 OTO-AI: KAPALI';
+  el('btnAutoAi').className = autoAiEnabled ? 'btn ok active' : 'btn';
+}
+
+function handleSafetyTransition(s) {
+  if (s.state === 'SAFE_STOP' && prevSafetyState !== 'SAFE_STOP' && !vvRunning) {
+    const faults = s.active_faults ? Object.entries(s.active_faults).map(([k,v])=>`${k} ${v}`).join(', ') : 'Kritik güvenlik ihlali';
+    el('alertBannerTxt').textContent = `⛔ SAFE_STOP DEVREDE — ${faults} | Kontaktörler (AIR+/AIR-) AÇILDI!`;
+    el('alertBanner').classList.add('show');
+    speakTr(`Dikkat! Kritik arıza algılandı. ${faults}. Yüksek voltaj kontaktörleri güvenlik amacıyla açıldı.`);
+    const now = Date.now();
+    if (autoAiEnabled && (now - lastAutoAiMs) > 15000) {
+      lastAutoAiMs = now;
+      addChat('ai', 'PROAKTİF GÜVENLİK AJANI', `⚡ SAFE_STOP algılandı (${faults}). Servis kılavuzu (RAG) üzerinden otomatik kök neden analizi başlatılıyor...`);
+      runAutoDiagnose();
+    }
+  } else if (s.state === 'NORMAL' && prevSafetyState === 'SAFE_STOP') {
+    el('alertBanner').classList.remove('show');
+    if (!vvRunning) speakTr('Pre-charge doğrulandı. Sistem normal çalışma moduna döndü.');
+  }
+  prevSafetyState = s.state;
+}
+
+async function loadDbcInfo() {
+  try {
+    const d = await (await fetch('/api/dbc/info')).json();
+    if (d.exists) {
+      el('dbcMeta').textContent = `DBC: ${d.file} (${d.messages.length} ECU Mesajı • ${d.signal_count} Sinyal)`;
+    }
+  } catch (e) {}
+}
+
+async function runVvSuite() {
+  if (vvRunning) return;
+  vvRunning = true;
+  el('btnVvRun').disabled = true;
+  el('btnVvTop').disabled = true;
+  el('btnVvRun').textContent = '⏳ TEST ÇALIŞIYOR...';
+  el('vvBadge').textContent = 'DURUM: 8 SENARYO KOŞULUYOR (CANLI İZLEYİN)...';
+  el('vvBadge').style.color = '#fbbf24';
+  el('vvTblWrap').classList.add('show');
+  el('vvBody').innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--cyan)">Otomatik V&amp;V arıza enjeksiyonları, kontaktör kesmeleri ve Pre-Charge kurtarma sekansı yürütülüyor...</td></tr>';
+  speakTr('Otomatik sekiz senaryolu güvenlik doğrulama testi başlatıldı.');
+  try {
+    const rep = await postJson('/api/vv/run', {});
+    lastVvReport = rep;
+    el('vvBadge').textContent = `SONUÇ: ${rep.passed}/${rep.total} PASS (${rep.total_s} s)`;
+    el('vvBadge').style.color = rep.all_passed ? '#34d399' : '#f87171';
+    el('btnVvCert').style.display = 'inline-block';
+    el('vvBody').innerHTML = rep.results.map(r => `
+      <tr>
+        <td><b>${r.id}</b></td>
+        <td>${r.name}</td>
+        <td><b>${r.dtc}</b></td>
+        <td style="color:var(--muted)">${r.expected}</td>
+        <td>${r.measured}</td>
+        <td>${r.fast_path_ms} ms</td>
+        <td><span class="tag ${r.status}">${r.status}</span></td>
+      </tr>
+    `).join('');
+    speakTr(`Doğrulama testi tamamlandı. ${rep.total} senaryodan ${rep.passed} tanesi başarıyla geçti.`);
+  } catch (e) {
+    el('vvBadge').textContent = 'HATA: TEST BAŞARISIZ';
+    el('vvBadge').style.color = '#f87171';
+  } finally {
+    vvRunning = false;
+    el('btnVvRun').disabled = false;
+    el('btnVvTop').disabled = false;
+    el('btnVvRun').textContent = '▶ 8 SENARYOLU TESTİ BAŞLAT';
+  }
+}
+
+function openVvCert() {
+  if (!lastVvReport) return;
+  const r = lastVvReport;
+  const rows = r.results.map(x => `<tr><td>${x.id}</td><td>${x.name}</td><td>${x.dtc}</td><td>${x.expected}</td><td>${x.measured}</td><td>${x.fast_path_ms} ms</td><td style="font-weight:700;color:${x.status==='PASS'?'#059669':'#dc2626'}">${x.status}</td></tr>`).join('');
+  const w = window.open('', '_blank');
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>EV BMS V&amp;V Doğrulama Sertifikası</title>
+  <style>body{font-family:Segoe UI,Arial,sans-serif;padding:28px;color:#0f172a;max-width:920px;margin:auto}h1{border-bottom:3px solid #059669;padding-bottom:8px;font-size:21px}.box{background:#f0fdf4;border:1px solid #86efac;padding:10px 14px;border-radius:8px;margin:12px 0}table{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}th,td{border:1px solid #cbd5e1;padding:7px 8px;text-align:left}th{background:#f1f5f9}</style></head><body>
+  <h1>EV 14S5P BMS &amp; CAN-AI — Otomatik V&amp;V Doğrulama Sertifikası</h1>
+  <div class="box"><b>Tarih:</b> ${r.timestamp} | <b>Genel Sonuç:</b> ${r.passed}/${r.total} PASS (${r.all_passed ? 'ONAYLANDI' : 'İNCELEME GEREKLİ'}) | <b>Toplam Süre:</b> ${r.total_s} s | <b>DBC:</b> ${r.dbc.file} (${r.dbc.signal_count} Sinyal)</div>
+  <table><thead><tr><th>Test ID</th><th>Senaryo</th><th>DTC</th><th>Beklenen</th><th>Ölçülen</th><th>Fast-Path</th><th>Sonuç</th></tr></thead><tbody>${rows}</tbody></table>
+  <p style="margin-top:18px;font-size:11px;color:#475569">Platform: STM32F4 (Renode) + FastAPI WebSocket Edge Gateway + 14S5P (51.8V Nom / 58.8V Max) BMS + Vector DBC</p>
+  <script>window.onload=()=>window.print();<\/script></body></html>`);
+  w.document.close();
+}
+
+loadDbcInfo();
+
+</script>
+</body>
+</html>
