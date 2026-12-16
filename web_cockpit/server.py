@@ -795,3 +795,6 @@ async def ws_telemetry(ws: WebSocket):
 
 from web_cockpit.vv_runner import build_vv_router
 app.include_router(build_vv_router(engine))
+
+from web_cockpit.v3_analytics import attach_v3
+attach_v3(app, engine)

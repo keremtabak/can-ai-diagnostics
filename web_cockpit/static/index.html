@@ -288,6 +288,31 @@
     background: rgba(239,68,68,.2); border: 1px solid var(--red); color: #fecaca;
   }
   .alert-banner.show { display: flex; }
+
+  .v3-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 10px; }
+  @media (max-width: 1080px) { .v3-grid { grid-template-columns: 1fr; } }
+  .therm-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  @media (max-width: 720px) { .therm-grid { grid-template-columns: repeat(4, 1fr); } }
+  .t-cell {
+    border-radius: 8px; padding: 8px 6px; text-align: center;
+    font-family: var(--mono); border: 1px solid rgba(255,255,255,.14);
+    transition: background .25s ease, transform .15s ease;
+    position: relative;
+  }
+  .t-cell:hover { transform: translateY(-2px); }
+  .t-cell .tid { font-size: 10px; font-weight: 700; opacity: .85; }
+  .t-cell .tval { font-size: 14px; font-weight: 800; margin: 2px 0; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+  .t-cell .tmeta { font-size: 9px; opacity: .9; color: #f8fafc; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  @media (max-width: 640px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+  .kpi-box {
+    background: var(--bg2); border: 1px solid var(--card-border); border-radius: 9px;
+    padding: 9px 10px; display: flex; flex-direction: column; gap: 3px;
+  }
+  .kpi-lbl { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+  .kpi-val { font-family: var(--mono); font-size: 17px; font-weight: 800; color: var(--cyan); }
+  .kpi-sub { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+  .stream-cur { display: inline-block; color: var(--cyan); animation: pulse .7s infinite; }
 </style>
 </head>
 <body>
@@ -473,6 +498,60 @@
       </div>
     </div>
     <div class="cell-grid" id="cellGrid"></div>
+  </div>
+
+  <!-- V3: 2D THERMAL HEATMAP + RANGE / SOH / BENCHMARK ANALYTICS -->
+  <div class="v3-grid" id="v3Card">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title amber">🌡️ 14S5P 2D BATARYA PAKETİ TERMAL ISI HARİTASI</span>
+        <div class="pill-row">
+          <span class="pill">Tmin <b id="tMin">--°C</b></span>
+          <span class="pill">Tmax <b id="tMax">--°C</b></span>
+          <span class="pill">ΔT <b id="tDelta">--°C</b></span>
+        </div>
+      </div>
+      <div class="therm-grid" id="thermGrid"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title" style="color:var(--purple)">📊 MENZİL, VERİMLİLİK, SoH &amp; FAST-PATH BENCHMARK</span>
+        <span class="card-sub">14S5P 777 Wh PACK</span>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-box">
+          <span class="kpi-lbl">TAHMİNİ MENZİL</span>
+          <span class="kpi-val" id="kRange" style="color:var(--emerald)">-- km</span>
+          <span class="kpi-sub" id="kRemWh">Kalan: -- Wh</span>
+        </div>
+        <div class="kpi-box">
+          <span class="kpi-lbl">ORT. TÜKETİM</span>
+          <span class="kpi-val" id="kWhKm" style="color:var(--cyan)">-- Wh/km</span>
+          <span class="kpi-sub" id="kRegen">Rejen: +0.00 Wh</span>
+        </div>
+        <div class="kpi-box">
+          <span class="kpi-lbl">PİL SAĞLIĞI (SoH)</span>
+          <span class="kpi-val" id="kSoh" style="color:#34d399">--%</span>
+          <span class="kpi-sub" id="kRint">R_int: -- mΩ</span>
+        </div>
+        <div class="kpi-box">
+          <span class="kpi-lbl">FAST-PATH p50</span>
+          <span class="kpi-val" id="kP50" style="color:var(--amber)">-- ms</span>
+          <span class="kpi-sub">Deterministik Kesme</span>
+        </div>
+        <div class="kpi-box">
+          <span class="kpi-lbl">FAST-PATH p95</span>
+          <span class="kpi-val" id="kP95" style="color:var(--pink)">-- ms</span>
+          <span class="kpi-sub">Hedef: &lt; 2.00 ms</span>
+        </div>
+        <div class="kpi-box">
+          <span class="kpi-lbl">AI MOTORU</span>
+          <span class="kpi-val" id="kLlmS" style="color:var(--purple)">STREAM</span>
+          <span class="kpi-sub">Qwen 2.5 7B RAG</span>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- OSCILLOSCOPE + AI ENGINEER CONSOLE -->
@@ -754,6 +833,7 @@ function renderSnapshot(s, fromReplay=false) {
 
   // Fault log
   if (s.fault_log) renderFaults(s.fault_log);
+  renderV3(s);
   if (!fromReplay) handleSafetyTransition(s);
 }
 
@@ -1163,6 +1243,131 @@ function openVvCert() {
 }
 
 loadDbcInfo();
+
+
+
+// --- V3: 2D Thermal Heatmap, Range/SoH Analytics & Streaming Qwen 2.5 ---
+function buildThermGrid() {
+  const g = el('thermGrid');
+  if (!g) return;
+  g.innerHTML = Array.from({length: 14}, (_, i) => `
+    <div class="t-cell" id="tc_${i}">
+      <div class="tid">S${i+1} • 5P</div>
+      <div class="tval" id="tv_${i}">--°C</div>
+      <div class="tmeta" id="tm_${i}">OK</div>
+    </div>
+  `).join('');
+}
+
+function tempToBg(t) {
+  if (t >= 65) return 'linear-gradient(135deg, rgba(239,68,68,.92), rgba(185,28,28,.92))';
+  if (t >= 52) return 'linear-gradient(135deg, rgba(245,158,11,.88), rgba(217,119,6,.88))';
+  if (t >= 42) return 'linear-gradient(135deg, rgba(234,179,8,.68), rgba(16,185,129,.72))';
+  if (t >= 34) return 'linear-gradient(135deg, rgba(16,185,129,.75), rgba(6,182,212,.72))';
+  return 'linear-gradient(135deg, rgba(14,165,233,.72), rgba(37,99,235,.72))';
+}
+
+function renderV3(s) {
+  if (s.thermal && s.thermal.cell_temps) {
+    const th = s.thermal;
+    el('tMin').textContent = `${th.tmin.toFixed(1)}°C (S${th.tmin_idx})`;
+    el('tMax').textContent = `${th.tmax.toFixed(1)}°C (S${th.tmax_idx})`;
+    el('tDelta').textContent = `${th.tdelta.toFixed(1)}°C`;
+    el('tDelta').style.color = th.tdelta > 6 ? '#f87171' : th.tdelta > 3.5 ? '#fbbf24' : '#34d399';
+    const mask = (s.bms && s.bms.balancing_mask) ? s.bms.balancing_mask : [];
+    th.cell_temps.forEach((ct, i) => {
+      const box = el('tc_' + i);
+      if (!box) return;
+      box.style.background = tempToBg(ct);
+      box.style.borderColor = (i + 1 === th.tmax_idx) ? '#fbbf24' : 'rgba(255,255,255,.15)';
+      el('tv_' + i).textContent = ct.toFixed(1) + '°C';
+      el('tm_' + i).textContent = mask[i] ? '🔥 BAL 50Ω' : (ct >= 65 ? '⛔ KRİTİK' : 'NORMAL');
+    });
+  }
+  if (s.analytics) {
+    const a = s.analytics;
+    el('kRange').textContent = `${a.est_range_km.toFixed(1)} km`;
+    el('kRemWh').textContent = `Kalan: ${a.remaining_wh.toFixed(0)} / ${a.capacity_wh} Wh`;
+    el('kWhKm').textContent = `${a.wh_per_km.toFixed(1)} Wh/km`;
+    el('kRegen').textContent = `Rejen: +${a.regen_wh.toFixed(2)} Wh`;
+    el('kSoh').textContent = `${a.soh_pct.toFixed(1)}%`;
+    el('kRint').textContent = `R_int: ${a.r_int_mohm.toFixed(1)} mΩ`;
+    el('kP50').textContent = `${a.p50_ms.toFixed(2)} ms`;
+    el('kP95').textContent = `${a.p95_ms.toFixed(2)} ms`;
+  }
+}
+
+// Upgrade sendAsk to real-time word-by-word streaming via /api/ai/ask_stream
+sendAsk = async function(customQ) {
+  const inp = el('aiInput');
+  const q = (customQ || inp.value).trim();
+  if (!q) return;
+  if (!customQ) inp.value = '';
+  addChat('user', 'MÜHENDİS', q);
+
+  el('aiStatus').textContent = 'CANLI AKIYOR...';
+  el('aiStatus').style.color = '#22d3ee';
+
+  const box = el('chatBox');
+  const msg = document.createElement('div');
+  msg.className = 'msg ai';
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  meta.textContent = 'QWEN 2.5 STREAMING • BAĞLANIYOR...';
+  const body = document.createElement('span');
+  const cur = document.createElement('span');
+  cur.className = 'stream-cur';
+  cur.textContent = ' ▍';
+  msg.appendChild(meta);
+  msg.appendChild(body);
+  msg.appendChild(cur);
+  box.appendChild(msg);
+  box.scrollTop = box.scrollHeight;
+
+  let fullText = '';
+  let ragMs = 0;
+  try {
+    const resp = await fetch('/api/ai/ask_stream', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ question: q }),
+    });
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let carry = '';
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      carry += decoder.decode(value, { stream: true });
+      const lines = carry.split('\n');
+      carry = lines.pop();
+      for (const ln of lines) {
+        if (!ln.trim()) continue;
+        const ev = JSON.parse(ln);
+        if (ev.type === 'meta') {
+          ragMs = ev.rag_ms;
+          meta.textContent = `QWEN 2.5 • RAG ${ragMs} ms • YAZIYOR...`;
+        } else if (ev.type === 'chunk') {
+          fullText += ev.text;
+          body.textContent = fullText;
+          box.scrollTop = box.scrollHeight;
+        } else if (ev.type === 'done') {
+          meta.textContent = `QWEN 2.5 • RAG ${ragMs} ms • LLM ${ev.llm_s} s`;
+          el('kLlmS').textContent = `${ev.llm_s} s`;
+        }
+      }
+    }
+    lastAiText = fullText || lastAiText;
+  } catch (e) {
+    body.textContent = 'AI akışına ulaşılamadı.';
+  } finally {
+    cur.remove();
+    el('aiStatus').textContent = 'HAZIR';
+    el('aiStatus').style.color = '#34d399';
+  }
+};
+
+buildThermGrid();
 
 </script>
 </body>
